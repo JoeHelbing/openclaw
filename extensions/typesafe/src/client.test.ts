@@ -66,6 +66,36 @@ it("encodes local Kev requests, strips latency and never sends a hosted key", as
   expect(body).toEqual(kev(mixedFixture.localInput));
 });
 
+const localNoul = {
+  type: "noul",
+  noul: 0.37,
+  probabilities: { yes: 0.37, no: 0.63 },
+  confidence: 0.81,
+};
+
+function localBatchWithNoul(q: object) {
+  const { localResponse } = mixedFixture;
+  return { ...localResponse, answers: { ...localResponse.answers, q } };
+}
+
+it("accepts a local vLLM Boolean in a mixed batch and keeps its yes probability", async () => {
+  mockJsonResponse(localBatchWithNoul(localNoul));
+  await expect(plugin({ baseUrl: localUrl }).evaluate(batch, context())).resolves.toEqual(result);
+});
+
+it.each([
+  { ...localNoul, confidence: 1.01 },
+  { ...localNoul, probabilities: { yes: 0.37, no: -0.1 } },
+  { ...localNoul, probabilities: { yes: 0.63, no: 0.37 } },
+  { ...localNoul, extra: true },
+])("rejects invalid local Boolean metadata %#", async (q) => {
+  mockJsonResponse(localBatchWithNoul(q));
+  await expect(plugin({ baseUrl: localUrl }).evaluate(batch, context())).resolves.toEqual({
+    status: "unavailable",
+    reason: "invalid-response",
+  });
+});
+
 it.each([-1, "15"])("rejects invalid local latency metadata %s", async (latency_ms) => {
   mockJsonResponse(kev({ ...mixedFixture.localResponse, latency_ms }));
   await expect(
@@ -105,6 +135,7 @@ it("omits the bearer when the configured provider disables its auth header", asy
 it.each([
   { answers: { c: response.answers.c, s: response.answers.s } },
   { answers: { ...response.answers, q: { type: "noul", noul: 1.01 } } },
+  { answers: { ...response.answers, q: localNoul } },
   { usage: { input_tokens: "12", output_tokens: 3 } },
   { metrics: Array.from({ length: 65 }).reduce<unknown>((value) => [value], null) },
 ])("rejects an invalid native response %#", async (invalid) => {

@@ -240,8 +240,10 @@ For local compatibility, omitted question instructions are sent as `null`.
 Structured Score rubric levels are encoded as text; returned legends must match
 that transmitted rubric before the original level descriptions are restored in
 decision results. Kev's optional nonnegative `latency_ms` field is validated and
-removed; all answer types, labels, probabilities, and rubric bounds retain the
-same validation as hosted results.
+removed. For local vLLM Boolean answers, the adapter accepts a confidence value
+and a yes/no distribution when both are valid, the probabilities sum to one,
+and the yes probability matches `noul`. It returns `noul` as `probabilityTrue`.
+Hosted response validation is unchanged.
 
 ## Custom endpoint and provider request settings
 
